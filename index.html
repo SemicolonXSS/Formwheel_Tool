@@ -96,7 +96,7 @@
 
 <section class="panel tool hidden" id="memo">
 <h2 class="tool-title">📝 메모장</h2><p class="hint">이 브라우저에 자동 저장됩니다.</p>
-<textarea id="memoText" class="note" placeholder="메모를 입력하세요..."></textarea><div class="actions"><button class="action" id="memoClear">메모 지우기</button></div>
+<textarea id="memoText" class="note" placeholder="메모를 입력하세요..."></textarea><div class="actions"><button class="action" id="memoClear">메모 지우기</button></div><p id="memoStatus" role="status"></p>
 </section>
 
 <section class="panel tool hidden" id="todo">
@@ -128,7 +128,7 @@
 </section>
 
 <section class="panel tool hidden" id="ratio">
-<h2 class="tool-title">📊 비율 계산기</h2><p class="hint">A:B = C:D에서 미지수를 계산하거나 퍼센트를 구합니다.</p>
+<h2 class="tool-title">📊 비율 계산기</h2><p class="hint">A:B = C:D에서 D를 계산합니다.</p>
 <div class="row"><div class="field"><label>A</label><input id="ra" type="number" value="2"></div><div class="field"><label>B</label><input id="rb" type="number" value="3"></div><div class="field"><label>C</label><input id="rc" type="number" value="10"></div></div><div class="actions"><button class="action primary" id="ratioBtn">D 계산</button></div><div class="result" id="ratioResult">-</div>
 </section>
 
@@ -250,9 +250,9 @@
 <div class="actions">
   <button class="action primary" id="jsonPretty">✨ 예쁘게 정렬</button>
   <button class="action" id="jsonMinify">📦 압축</button>
-  <button class="action" id="jsonCopy">📋 복사</button>
+  <button class="action" id="jsonCopy" disabled>📋 복사</button>
 </div>
-<div class="result" id="jsonResult">JSON 결과가 여기에 표시됩니다.</div>
+<div class="result" id="jsonResult">JSON 결과가 여기에 표시됩니다.</div><p id="jsonStatus" role="status"></p>
 </section>
 
 <section class="panel tool hidden" id="tts">
@@ -313,7 +313,7 @@
 </div>
 </div>
 
-<script type="module" src="./assets/app.js?v=02f427cfec6b"></script>
+<script type="module" src="./assets/app.js?v=20261206-tool-fixes"></script>
 <script type="module" src="https://semicolonxss.github.io/Formwheel/assets/live-presence.js?v=20261017-duration"></script>
 
 <style>#seran-kit{max-width:820px;margin:20px auto;padding:0 16px;font:14px/1.6 system-ui;color:#27334a}#seran-kit details{background:#f8f9ff;border:1px solid #d7ddec;border-radius:14px;padding:14px}#seran-kit summary{cursor:pointer;font-weight:800}#seran-kit button{margin:4px;padding:9px;border:1px solid #b5c0dc;background:white;color:#263145;border-radius:9px;cursor:pointer}#seran-kit button:focus-visible,#seran-kit summary:focus-visible{outline:3px solid #596dca}</style>
