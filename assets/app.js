@@ -1,4 +1,5 @@
-import {allocateSeats, validateSnapshot} from "../modules/seats.js?v=8bbe15e8a923";
+import {allocateSeats, randomInt, validateSnapshot} from "../modules/seats.js?v=8bbe15e8a923";
+import {calculate} from "../modules/calculator.js";
 (() => {
 const $=id=>document.getElementById(id);
 document.querySelectorAll('.tool-btn').forEach(btn=>btn.addEventListener('click',()=>{
@@ -9,13 +10,29 @@ document.querySelectorAll('.tool-btn').forEach(btn=>btn.addEventListener('click'
 }));
 /* calculator */
 let calc='';
-document.querySelectorAll('[data-calc]').forEach(b=>b.addEventListener('click',()=>{
- const v=b.dataset.calc;
- if(v==='C'){calc='';}
- else if(v==='='){
-  try{if(!/^[0-9+*/(). -]+$/.test(calc))throw 0;const n=Function('"use strict";return ('+calc+')')();calc=Number.isFinite(n)?String(n):'';}catch{calc='';$('calcDisplay').value='오류';setTimeout(()=>$('calcDisplay').value=calc||'0',700);return;}
- }else calc+=v;
- $('calcDisplay').value=calc||'0';
+let calcEvaluated=false;
+document.querySelectorAll('[data-calc]').forEach(button=>button.addEventListener('click',()=>{
+ const key=button.dataset.calc;
+ const display=$('calcDisplay');
+ if(key==='C'){
+  calc='';
+  calcEvaluated=false;
+ }else if(key==='='){
+  try{
+   calc=String(calculate(calc));
+   calcEvaluated=true;
+  }catch{
+   calc='';
+   calcEvaluated=false;
+   display.value='오류';
+   return;
+  }
+ }else{
+  if(calcEvaluated&&/^[0-9.(]$/.test(key))calc='';
+  calcEvaluated=false;
+  calc+=key;
+ }
+ display.value=calc||'0';
 }));
 /* timer */
 let timerId=null,timerLeft=60,timerDeadline=0;
@@ -38,14 +55,38 @@ $('swLap').onclick=()=>{if(!swId)return;const t=swElapsed+Date.now()-swStart;if(
 $('swReset').onclick=()=>{clearInterval(swId);swId=null;swElapsed=0;$('swStart').textContent='시작';$('swDisplay').textContent='00:00.00';$('laps').textContent='랩 기록이 여기에 표시됩니다.';delete $('laps').dataset.has};
 /* random */
 $('pickBtn').onclick=()=>{const a=$('randomItems').value.split(/\n|,/).map(x=>x.trim()).filter(Boolean);$('pickResult').textContent=a.length?a[Math.floor(Math.random()*a.length)]:'항목을 입력해주세요.'};
-$('numberBtn').onclick=()=>{let a=Math.ceil(Number($('numMin').value)),b=Math.floor(Number($('numMax').value));if(a>b)[a,b]=[b,a];$('numberResult').textContent=Number.isFinite(a)&&Number.isFinite(b)?String(Math.floor(Math.random()*(b-a+1))+a):'숫자를 입력해주세요.'};
+$('numberBtn').onclick=()=>{
+ const a=$('numMin').valueAsNumber,b=$('numMax').valueAsNumber;
+ const result=$('numberResult');
+ if(!Number.isFinite(a)||!Number.isFinite(b)){result.textContent='최소값과 최대값을 입력해주세요.';return}
+ const min=Math.ceil(Math.min(a,b)),max=Math.floor(Math.max(a,b)),count=max-min+1;
+ if(!Number.isSafeInteger(min)||!Number.isSafeInteger(max)||!Number.isSafeInteger(count)){
+  result.textContent='정확하게 계산할 수 있는 숫자 범위를 입력해주세요.';return;
+ }
+ result.textContent=count>0?String(Math.floor(Math.random()*count)+min):'범위에 포함된 정수가 없습니다.';
+};
 /* password */
-$('pwBtn').onclick=()=>{let len=Math.max(4,Math.min(128,Number($('pwLen').value)||16));const sets={all:'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-+=',letters:'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',simple:'abcdefghijkmnopqrstuvwxyz23456789'};const chars=sets[$('pwMode').value];const arr=new Uint32Array(len);crypto.getRandomValues(arr);let out='';for(let i=0;i<len;i++)out+=chars[arr[i]%chars.length];$('pwResult').textContent=out};
+$('pwBtn').onclick=()=>{
+ const length=Math.max(4,Math.min(128,Math.trunc($('pwLen').valueAsNumber)||16));
+ const sets={all:'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-+=',letters:'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',simple:'abcdefghijkmnopqrstuvwxyz23456789'};
+ const chars=sets[$('pwMode').value];
+ $('pwResult').textContent=Array.from({length},()=>chars[randomInt(chars.length)]).join('');
+};
 /* memo (localStorage may be unavailable) */
-const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k);return true}catch{return false}}};
 $('memoText').value=store.get('fw_tool_memo')||'';
-$('memoText').addEventListener('input',()=>store.set('fw_tool_memo',$('memoText').value));
-$('memoClear').onclick=()=>{$('memoText').value='';store.del('fw_tool_memo')};
+$('memoText').addEventListener('input',()=>{
+ const saved=store.set('fw_tool_memo',$('memoText').value);
+ $('memoStatus').textContent=saved?'이 기기에 저장했습니다.':'메모를 저장하지 못했습니다. 페이지를 닫기 전에 내용을 복사하세요.';
+});
+$('memoClear').onclick=()=>{
+ if(!store.del('fw_tool_memo')){
+  $('memoStatus').textContent='저장된 메모를 지우지 못했습니다.';
+  return;
+ }
+ $('memoText').value='';
+ $('memoStatus').textContent='메모를 지웠습니다.';
+};
 /* todo */
 let todos=[];try{todos=JSON.parse(store.get('fw_tool_todos')||'[]')}catch{todos=[]}
 function renderTodos(){const box=$('todoList');box.innerHTML='';todos.forEach((t,i)=>{const row=document.createElement('div');row.className='check-item';const c=document.createElement('input');c.type='checkbox';c.style.width='auto';c.checked=t.done;c.onchange=()=>{t.done=c.checked;saveTodos()};const s=document.createElement('span');s.textContent=t.text;if(t.done)s.className='done';const d=document.createElement('button');d.className='action danger';d.textContent='삭제';d.onclick=()=>{todos.splice(i,1);saveTodos()};row.append(c,s,d);box.appendChild(row)})}
@@ -59,35 +100,85 @@ const unitLabels={length:{m:'m',cm:'cm',mm:'mm',km:'km',ft:'ft'},weight:{kg:'kg'
 function fillUnits(){const type=$('unitType').value;const opts=Object.keys(unitLabels[type]);const html=opts.map(x=>`<option value="${x}">${unitLabels[type][x]}</option>`).join('');$('unitFrom').innerHTML=html;$('unitTo').innerHTML=html;if(opts.length>1)$('unitTo').selectedIndex=1}
 $('unitType').onchange=fillUnits;fillUnits();
 $('unitBtn').onclick=()=>{
- const type=$('unitType').value,v=Number($('unitValue').value),a=$('unitFrom').value,b=$('unitTo').value;
- if(!Number.isFinite(v))return;
+ const type=$('unitType').value,v=$('unitValue').valueAsNumber,a=$('unitFrom').value,b=$('unitTo').value;
+ const result=$('unitResult');
+ if(!Number.isFinite(v)){result.textContent='변환할 값을 입력해주세요.';return}
  let out;
  if(type==='temp'){
-  let c=a==='c'?v:a==='f'?(v-32)*5/9:v-273.15;
-  out=b==='c'?c:b==='f'?c*9/5+32:c+273.15;
- }else out=v*unitData[type][a]/unitData[type][b];
- $('unitResult').textContent=String(Math.round(out*1e8)/1e8)+' '+unitLabels[type][b];
+  const c=a==='c'?v:a==='f'?(v-32)*(5/9):v-273.15;
+  if(c< -273.15000001){result.textContent='절대 영도보다 낮은 온도는 변환할 수 없습니다.';return}
+  out=b==='c'?c:b==='f'?c*(9/5)+32:c+273.15;
+ }else out=v*(unitData[type][a]/unitData[type][b]);
+ result.textContent=Number.isFinite(out)?String(Number(out.toFixed(8)))+' '+unitLabels[type][b]:'결과가 계산 범위를 벗어났습니다.';
 };
 /* date */
-const today=new Date();$('dateA').valueAsDate=today;$('dateB').valueAsDate=today;
-$('dateBtn').onclick=()=>{const a=new Date($('dateA').value+'T00:00:00'),b=new Date($('dateB').value+'T00:00:00');if(isNaN(a)||isNaN(b))return;$('dateResult').textContent=Math.abs(Math.round((b-a)/86400000))+'일 차이입니다.'};
+function localDate(date=new Date()){
+ return [String(date.getFullYear()).padStart(4,'0'),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+}
+const dayMs=86400000;
+$('dateA').value=$('dateB').value=localDate();
+$('dateBtn').onclick=()=>{
+ const a=$('dateA').valueAsNumber,b=$('dateB').valueAsNumber;
+ $('dateResult').textContent=Number.isFinite(a)&&Number.isFinite(b)?Math.abs((b-a)/dayMs)+'일 차이입니다.':'시작 날짜와 끝 날짜를 입력해주세요.';
+};
 $('ddayBtn').onclick=()=>{
- const v=$('ddayDate').value;if(!v)return;
- const t=new Date(v+'T00:00:00'),n=new Date(new Date().toDateString());
- const diff=Math.round((t-n)/86400000);
+ const target=$('ddayDate').valueAsNumber;
+ if(!Number.isFinite(target)){$('ddayResult').textContent='목표 날짜를 입력해주세요.';return}
+ const diff=(target-Date.parse(localDate()+'T00:00:00Z'))/dayMs;
  $('ddayResult').textContent=diff===0?'D-Day!':diff>0?'D-'+diff:'D+'+Math.abs(diff);
 };
 /* math */
 function renderMathInputs(){const t=$('mathType').value;const box=$('mathInputs');box.innerHTML=t==='circle'?'<div class="field"><label>반지름 r</label><input id="mx" type="number" value="5"></div>':t==='avg'?'<div class="field"><label>숫자 (쉼표로 구분)</label><input id="mx" value="10,20,30"></div>':'<div class="field"><label>a</label><input id="mx" type="number" value="3"></div><div class="field"><label>b</label><input id="my" type="number" value="4"></div>'}
 $('mathType').onchange=renderMathInputs;renderMathInputs();
-$('mathBtn').onclick=()=>{const t=$('mathType').value;if(t==='circle'){const r=Number($('mx').value);$('mathResult').textContent=`넓이 ${(Math.PI*r*r).toFixed(2)} · 둘레 ${(2*Math.PI*r).toFixed(2)}`}else if(t==='avg'){const a=$('mx').value.split(',').map(x=>x.trim()).filter(x=>x!=='').map(Number).filter(Number.isFinite);$('mathResult').textContent=a.length?'평균 '+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(4):'숫자를 입력해주세요.'}else{const a=Number($('mx').value),b=Number($('my').value);$('mathResult').textContent='c = '+Math.hypot(a,b).toFixed(4)}};
+$('mathBtn').onclick=()=>{
+ const type=$('mathType').value,result=$('mathResult');
+ if(type==='avg'){
+  const entries=$('mx').value.split(',').map(value=>value.trim());
+  const values=entries.map(Number);
+  if(entries.some(v=>!v)||!values.every(Number.isFinite)){
+   result.textContent='쉼표로 구분한 숫자만 입력해주세요.';return;
+  }
+  const average=values.reduce((sum,n)=>sum+n/values.length,0);
+  result.textContent=Number.isFinite(average)?'평균 '+average.toFixed(4):'결과가 계산 범위를 벗어났습니다.';
+  return;
+ }
+ const x=$('mx').valueAsNumber;
+ const values=type==='circle'?[x]:[x,$('my').valueAsNumber];
+ if(values.some(value=>!Number.isFinite(value)||value<0)){
+  result.textContent=type==='circle'?'0 이상의 반지름을 입력해주세요.':'0 이상의 변 길이를 모두 입력해주세요.';
+  return;
+ }
+ if(type==='circle'){
+  const area=Math.PI*x*x, perimeter=2*Math.PI*x;
+  result.textContent=Number.isFinite(area)?`넓이 ${area.toFixed(2)} · 둘레 ${perimeter.toFixed(2)}`:'결과가 계산 범위를 벗어났습니다.';
+ }else{
+  const length=Math.hypot(...values);
+  result.textContent=Number.isFinite(length)?'c = '+length.toFixed(4):'결과가 계산 범위를 벗어났습니다.';
+ }
+};
 /* ratio */
-$('ratioBtn').onclick=()=>{const a=Number($('ra').value),b=Number($('rb').value),c=Number($('rc').value);$('ratioResult').textContent=a?'D = '+(b*c/a):'A는 0이 될 수 없습니다.'};
+$('ratioBtn').onclick=()=>{
+ const [a,b,c]=['ra','rb','rc'].map(id=>$(id).valueAsNumber);
+ const result=$('ratioResult');
+ if(![a,b,c].every(Number.isFinite)){result.textContent='A, B, C를 모두 입력해주세요.';return}
+ if(a===0){result.textContent='A는 0이 될 수 없습니다.';return}
+ const quotient=b===0||c===0?0:(b*c/a);
+ result.textContent=Number.isFinite(quotient)?'D = '+quotient:'결과가 계산 범위를 벗어났습니다.';
+};
 /* color */
 function updateColor(){const h=$('colorPicker').value;const n=parseInt(h.slice(1),16);$('colorResult').textContent=`HEX ${h.toUpperCase()} · RGB ${(n>>16)&255}, ${(n>>8)&255}, ${n&255}`}
 $('colorPicker').oninput=updateColor;updateColor();
 /* text */
-$('textInput').oninput=()=>{const v=$('textInput').value;$('textResult').textContent=`글자 수: ${v.length} · 공백 제외: ${v.replace(/\s/g,'').length} · 줄 수: ${v? v.split(/\n/).length:0}`};
+const graphemeSegmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ko',{granularity:'grapheme'}):null;
+function characterCount(text){
+ let count=0;
+ for(const character of graphemeSegmenter?graphemeSegmenter.segment(text):text)count++;
+ return count;
+}
+$('textInput').oninput=()=>{
+ const value=$('textInput').value;
+ $('textResult').textContent=`글자 수: ${characterCount(value)} · 공백 제외: ${characterCount(value.replace(/\s/g,''))} · 줄 수: ${value?value.split('\n').length:0}`;
+};
 /* world */
 function updateWorld(){const cities=[['서울','Asia/Seoul'],['도쿄','Asia/Tokyo'],['런던','Europe/London'],['뉴욕','America/New_York'],['로스앤젤레스','America/Los_Angeles'],['시드니','Australia/Sydney']];$('worldTimes').innerHTML=cities.map(([n,t])=>`${n}: ${new Intl.DateTimeFormat('ko-KR',{timeZone:t,dateStyle:'medium',timeStyle:'medium'}).format(new Date())}`).join('<br>')}
 updateWorld();setInterval(updateWorld,1000);
@@ -1473,17 +1564,25 @@ $('qrBtn').onclick=()=>{
 $('qrClear').onclick=()=>{$('qrText').value='';$('qrOutput').textContent='QR 코드가 여기에 표시됩니다.'};
 
 /* JSON */
-function parseJSON(){
-  try{return JSON.parse($('jsonInput').value)}
-  catch(e){$('jsonResult').textContent='❌ JSON 형식이 올바르지 않습니다.';return undefined}
+function formatJSON(spaces){
+ $('jsonStatus').textContent='';
+ try{
+  $('jsonResult').textContent=JSON.stringify(JSON.parse($('jsonInput').value),null,spaces);
+  $('jsonCopy').disabled=false;
+ }catch{
+  $('jsonResult').textContent='❌ JSON 형식이 올바르지 않습니다.';
+  $('jsonCopy').disabled=true;
+ }
 }
-$('jsonPretty').onclick=()=>{const o=parseJSON();if(o!==undefined)$('jsonResult').textContent=JSON.stringify(o,null,2)};
-$('jsonMinify').onclick=()=>{const o=parseJSON();if(o!==undefined)$('jsonResult').textContent=JSON.stringify(o)};
+$('jsonPretty').onclick=()=>formatJSON(2);
+$('jsonMinify').onclick=()=>formatJSON(0);
 $('jsonCopy').onclick=async()=>{
-  const v=$('jsonResult').textContent;
-  if(!v||v.startsWith('JSON 결과')||v.startsWith('❌'))return;
-  try{await navigator.clipboard.writeText(v);$('jsonResult').textContent='📋 복사했습니다.';setTimeout(()=>$('jsonResult').textContent=v,900)}
-  catch{$('jsonResult').textContent='복사에 실패했습니다.'}
+ try{
+  await navigator.clipboard.writeText($('jsonResult').textContent);
+  $('jsonStatus').textContent='📋 복사했습니다.';
+ }catch{
+  $('jsonStatus').textContent='복사에 실패했습니다. 결과를 선택해서 복사할 수 있어요.';
+ }
 };
 
 /* text to speech */
@@ -1579,6 +1678,7 @@ function renderSeats(){
   : `현재 ${seatEmpty.size}칸을 빈자리로 지정했습니다. 빈자리 편집을 켜고 칸을 터치하세요.`;
 }
 let seatOrder=null,seatOrderKey='';
+function seatingKey(names){return JSON.stringify([names,[...seatEmpty].sort((a,b)=>a-b),$('seatPattern').value])}
 function seatCheck(){
   const {total,n}=seatVals(),available=total-seatEmpty.size;
   if(!n.length){$('seatStatus').textContent='사람을 한 명 이상 입력해주세요.';return null}
@@ -1590,7 +1690,7 @@ function seatCheck(){
 function shuffleSeats(){
   const v=seatCheck();if(!v)return;
   let p;try{p=allocateSeats(v.n,v.total,seatEmpty,$('seatPattern').value).filter(x=>x!==null)}catch(e){$('seatStatus').textContent=e.message;return}
-  seatOrder=p;seatOrderKey=v.n.join('\n');
+  seatOrder=p;seatOrderKey=seatingKey(v.n);
   seatAssignments=[];seatRevealed.clear();seatReady=false;
   renderSeats();
   $('seatStatus').textContent=`셔플 완료! ${p.length}명의 순서가 섞였습니다. 시작을 누르면 배정됩니다.`;
@@ -1598,7 +1698,7 @@ function shuffleSeats(){
 /* 시작: 셔플했으면 섞인 순서, 아니면 입력한 순서 그대로 배정 */
 function startSeats(){
   const v=seatCheck();if(!v)return;
-  const useShuffled=seatOrder&&seatOrderKey===v.n.join('\n');
+  const useShuffled=seatOrder&&seatOrderKey===seatingKey(v.n);
   let p;try{p=useShuffled?seatOrder:$('seatPattern').value==='any'?[...v.n]:allocateSeats(v.n,v.total,seatEmpty,$('seatPattern').value).filter(x=>x!==null)}catch(e){$('seatStatus').textContent=e.message;return}
   seatAssignments=Array(v.total).fill(undefined);
   let k=0;
